@@ -14,7 +14,7 @@
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const TRAIL_MODES = ["sakura", "rainbow", "off"];
-  const TRAIL_LABELS = { sakura: "樱瓣拖尾", rainbow: "彩虹拖尾", off: "关闭拖尾" };
+  const TRAIL_LABELS = { sakura: "樱色披风", rainbow: "彩虹披风", off: "关闭披风" };
 
   let theme = localStorage.getItem("px-theme") || "dark";
   let trailMode = localStorage.getItem("px-trail") || "sakura";
@@ -41,8 +41,8 @@
     const idx = TRAIL_MODES.indexOf(trailMode);
     trailMode = TRAIL_MODES[(idx + 1) % TRAIL_MODES.length];
     if (trailMode === "off") {
-      ribbon.length = 0;
       particles.length = 0;
+      capeAlpha = 0;
     }
     applyTrailLabel();
   });
@@ -95,44 +95,220 @@
     hue: Math.random() > 0.35 ? "#ffb3c1" : "#ff758f",
   }));
 
-  // Interactive cursor trail state
-  const ribbon = [];
-  const particles = [];
-  const ripples = [];
+  // =========================================================================
+  // Verlet Silk Cape Physics (long flowing mantle that drapes under gravity!)
+  // =========================================================================
+  const CAPE_NODES = 38;
+  const SEG_LEN = 9.5; // ~352px total flowing silk mantle length
+  const CONSTRAINT_ITERS = 9;
+  const nodes = [];
+  let capeReady = false;
+  let capeActive = false;
+  let capeAlpha = 0;
   let pointerX = -999;
   let pointerY = -999;
-  let lastX = -999;
-  let lastY = -999;
-  let hueClock = 330;
+  let lastPointerX = -999;
+  let lastPointerY = -999;
+  let lastMoveTime = 0;
+  let hueClock = 335;
+  let simTime = 0;
 
-  // Subtle background parallax targets
+  // Companion trailing streamer (secondary delicate silk fold for layered cape depth)
+  const SUB_NODES = 26;
+  const SUB_SEG_LEN = 8.8;
+  const subNodes = [];
+
+  function initCape(x, y) {
+    nodes.length = 0;
+    subNodes.length = 0;
+    for (let i = 0; i < CAPE_NODES; i++) {
+      nodes.push({ x, y: y + i * 2.5, ox: x, oy: y + i * 2.5 });
+    }
+    for (let i = 0; i < SUB_NODES; i++) {
+      subNodes.push({ x, y: y + i * 2.2, ox: x, oy: y + i * 2.2 });
+    }
+    capeReady = true;
+  }
+
+  function stepChain(chain, segLen, anchorX, anchorY, gravity, drag, breezeAmp, breezePhase, dt) {
+    // Pin head node smoothly to cursor
+    chain[0].x = anchorX;
+    chain[0].y = anchorY;
+    chain[0].ox = anchorX;
+    chain[0].oy = anchorY;
+
+    const len = chain.length;
+    for (let i = 1; i < len; i++) {
+      const n = chain[i];
+      const vx = (n.x - n.ox) * drag;
+      const vy = (n.y - n.oy) * drag;
+      n.ox = n.x;
+      n.oy = n.y;
+
+      const t = i / (len - 1);
+      // Gentle silk flutter & twilight breeze grows stronger toward the free hem
+      const breeze =
+        Math.sin(simTime * 2.1 + i * 0.28 + breezePhase) * breezeAmp * (0.22 + t * 0.95) +
+        Math.sin(simTime * 4.3 + i * 0.55 + breezePhase) * breezeAmp * 0.28 * t;
+      // Soft lift ripple prevents stiff plumb-line look when hanging still
+      const verticalFlutter = Math.cos(simTime * 1.7 + i * 0.34 + breezePhase) * breezeAmp * 0.12 * t;
+
+      n.x += vx + breeze * dt;
+      n.y += vy + (gravity + verticalFlutter) * dt;
+    }
+
+    // Distance constraints keep the cape flowing like connected silk cloth
+    for (let iter = 0; iter < CONSTRAINT_ITERS; iter++) {
+      chain[0].x = anchorX;
+      chain[0].y = anchorY;
+      for (let i = 1; i < len; i++) {
+        const a = chain[i - 1];
+        const b = chain[i];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 0.0001;
+        const diff = (dist - segLen) / dist;
+        if (i === 1) {
+          b.x -= dx * diff;
+          b.y -= dy * diff;
+        } else {
+          a.x += dx * diff * 0.22;
+          a.y += dy * diff * 0.22;
+          b.x -= dx * diff * 0.78;
+          b.y -= dy * diff * 0.78;
+        }
+      }
+    }
+  }
+
+  /**
+   * Build left/right normals along a chain and draw a tapered billowing silk mantle.
+   */
+  function drawSilkCape(chain, maxHalfWidth, layerAlpha, style) {
+    const len = chain.length;
+    if (len < 3) return;
+
+    const left = [];
+    const right = [];
+    for (let i = 0; i < len; i++) {
+      const prev = chain[Math.max(0, i - 1)];
+      const next = chain[Math.min(len - 1, i + 1)];
+      let tx = next.x - prev.x;
+      let ty = next.y - prev.y;
+      const d = Math.hypot(tx, ty) || 1;
+      tx /= d;
+      ty /= d;
+      const nx = -ty;
+      const ny = tx;
+
+      const t = i / (len - 1);
+      // Silk cape profile: slim at collar (0), billowing wide near middle (0.42), tapered swallowtail tip (1)
+      const profile = Math.pow(Math.sin(Math.min(1, t) * Math.PI * 0.92), 0.72) * (1 - Math.pow(t, 2.8) * 0.78);
+      const wave = 1 + Math.sin(simTime * 3.0 - i * 0.4) * 0.08 * t;
+      const hw = Math.max(1.2, maxHalfWidth * profile * wave);
+
+      left.push({ x: chain[i].x + nx * hw, y: chain[i].y + ny * hw });
+      right.push({ x: chain[i].x - nx * hw, y: chain[i].y - ny * hw });
+    }
+
+    const head = chain[0];
+    const tail = chain[len - 1];
+    const grad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+    if (style === "rainbow") {
+      const a = layerAlpha;
+      const light = theme === "dark" ? 72 : 55;
+      for (let s = 0; s <= 5; s++) {
+        const stop = s / 5;
+        const hVal = (hueClock - stop * 155 + 360) % 360;
+        const fade = stop === 1 ? a * 0.08 : stop > 0.75 ? a * 0.48 : a;
+        grad.addColorStop(stop, `hsla(${hVal.toFixed(0)}, 94%, ${light}%, ${fade.toFixed(3)})`);
+      }
+    } else if (theme === "dark") {
+      grad.addColorStop(0, `rgba(255, 240, 245, ${(layerAlpha * 0.92).toFixed(3)})`);
+      grad.addColorStop(0.22, `rgba(255, 180, 202, ${(layerAlpha * 0.85).toFixed(3)})`);
+      grad.addColorStop(0.58, `rgba(242, 102, 132, ${(layerAlpha * 0.62).toFixed(3)})`);
+      grad.addColorStop(0.86, `rgba(182, 58, 92, ${(layerAlpha * 0.3).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(120, 32, 62, 0.04)`);
+    } else {
+      grad.addColorStop(0, `rgba(255, 150, 178, ${(layerAlpha * 0.82).toFixed(3)})`);
+      grad.addColorStop(0.32, `rgba(238, 86, 118, ${(layerAlpha * 0.68).toFixed(3)})`);
+      grad.addColorStop(0.72, `rgba(207, 42, 74, ${(layerAlpha * 0.38).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(180, 34, 64, 0.03)`);
+    }
+
+    // Build smooth quadratic closed ribbon path
+    ctx.beginPath();
+    ctx.moveTo(left[0].x, left[0].y);
+    for (let i = 1; i < left.length - 1; i++) {
+      const mx = (left[i].x + left[i + 1].x) * 0.5;
+      const my = (left[i].y + left[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(left[i].x, left[i].y, mx, my);
+    }
+    ctx.lineTo(tail.x, tail.y);
+    for (let i = right.length - 2; i > 0; i--) {
+      const mx = (right[i].x + right[i - 1].x) * 0.5;
+      const my = (right[i].y + right[i - 1].y) * 0.5;
+      ctx.quadraticCurveTo(right[i].x, right[i].y, mx, my);
+    }
+    ctx.closePath();
+
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Soft luminous rim thread catching moonlight along the silk fold
+    ctx.beginPath();
+    ctx.moveTo(left[0].x, left[0].y);
+    for (let i = 1; i < left.length - 1; i++) {
+      const mx = (left[i].x + left[i + 1].x) * 0.5;
+      const my = (left[i].y + left[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(left[i].x, left[i].y, mx, my);
+    }
+    const edgeGrad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+    if (style === "rainbow") {
+      edgeGrad.addColorStop(0, `hsla(${hueClock.toFixed(0)}, 100%, 88%, ${(layerAlpha * 0.85).toFixed(3)})`);
+      edgeGrad.addColorStop(0.7, `hsla(${((hueClock - 120 + 360) % 360).toFixed(0)}, 100%, 78%, ${(layerAlpha * 0.4).toFixed(3)})`);
+      edgeGrad.addColorStop(1, "rgba(255,255,255,0)");
+    } else {
+      edgeGrad.addColorStop(0, theme === "dark" ? `rgba(255, 245, 248, ${(layerAlpha * 0.85).toFixed(3)})` : `rgba(255, 255, 255, ${(layerAlpha * 0.72).toFixed(3)})`);
+      edgeGrad.addColorStop(0.65, theme === "dark" ? `rgba(255, 179, 198, ${(layerAlpha * 0.45).toFixed(3)})` : `rgba(255, 130, 158, ${(layerAlpha * 0.42).toFixed(3)})`);
+      edgeGrad.addColorStop(1, "rgba(255,255,255,0)");
+    }
+    ctx.strokeStyle = edgeGrad;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    ctx.stroke();
+  }
+
+  // Particles shed from the billowing cape hem & clicks
+  const particles = [];
+  const ripples = [];
   let targetPx = 0;
   let targetPy = 0;
   let curPx = 0;
   let curPy = 0;
 
-  function spawnCursorParticle(x, y, vx, vy, burst = false) {
+  function spawnParticle(x, y, vx, vy, burst = false) {
     const isRainbow = trailMode === "rainbow";
-    const kind = burst || Math.random() < 0.48 ? "petal" : "spark";
+    const kind = burst || Math.random() < 0.52 ? "petal" : "spark";
     const hue = isRainbow
-      ? (hueClock + (Math.random() - 0.5) * 55 + 360) % 360
+      ? (hueClock - Math.random() * 110 + 360) % 360
       : 342 + (Math.random() - 0.5) * 26;
-    const speed = burst ? 1.4 + Math.random() * 3.0 : 0.4 + Math.random() * 1.1;
-    const angle = burst ? Math.random() * Math.PI * 2 : Math.atan2(vy, vx) + Math.PI + (Math.random() - 0.5) * 1.2;
+    const speed = burst ? 1.5 + Math.random() * 3.1 : 0.35 + Math.random() * 0.9;
+    const angle = burst ? Math.random() * Math.PI * 2 : Math.atan2(vy, vx) + Math.PI + (Math.random() - 0.5) * 1.4;
 
     particles.push({
       kind,
       x,
       y,
       vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - (burst ? 0.5 : -0.35),
-      size: kind === "petal" ? 4 + Math.random() * 5.2 : 2 + Math.random() * 3.4,
+      vy: Math.sin(angle) * speed + (burst ? -0.4 : 0.25),
+      size: kind === "petal" ? 4 + Math.random() * 5.2 : 2 + Math.random() * 3.2,
       rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 0.14,
+      vrot: (Math.random() - 0.5) * 0.12,
       life: 1,
-      decay: burst ? 0.014 + Math.random() * 0.012 : 0.018 + Math.random() * 0.016,
+      decay: burst ? 0.011 + Math.random() * 0.01 : 0.008 + Math.random() * 0.009, // lingers longer!
       color: isRainbow
-        ? `hsl(${hue.toFixed(0)}, 95%, ${theme === "dark" ? 72 : 56}%)`
+        ? `hsl(${hue.toFixed(0)}, 95%, ${theme === "dark" ? 74 : 56}%)`
         : Math.random() > 0.3
           ? (theme === "dark" ? "#ffb3c1" : "#ff6b8b")
           : (theme === "dark" ? "#fff0f3" : "#e84a5f"),
@@ -142,39 +318,51 @@
   function handleMove(x, y) {
     pointerX = x;
     pointerY = y;
+    capeActive = true;
+    lastMoveTime = performance.now();
     targetPx = (x / Math.max(1, w) - 0.5) * 2;
     targetPy = (y / Math.max(1, h) - 0.5) * 2;
 
     if (reducedMotion || trailMode === "off") return;
+    if (!capeReady) initCape(x, y);
 
-    const dx = lastX < 0 ? 0 : x - lastX;
-    const dy = lastY < 0 ? 0 : y - lastY;
+    const dx = lastPointerX < 0 ? 0 : x - lastPointerX;
+    const dy = lastPointerY < 0 ? 0 : y - lastPointerY;
     const dist = Math.hypot(dx, dy);
+    hueClock = (hueClock + Math.max(1.2, dist * 0.22)) % 360;
 
-    ribbon.push({ x, y, life: 1, hue: hueClock });
-    if (ribbon.length > 36) ribbon.shift();
-    hueClock = (hueClock + Math.max(2.5, dist * 0.35)) % 360;
-
-    if (dist > 4) {
-      const count = dist > 26 ? 2 : 1;
-      for (let i = 0; i < count; i++) {
-        spawnCursorParticle(
-          x + (Math.random() - 0.5) * 8,
-          y + (Math.random() - 0.5) * 8,
-          dx,
-          dy,
-          false
-        );
-      }
+    if (dist > 8 && Math.random() < 0.72) {
+      const tailNode = nodes[Math.floor(nodes.length * (0.45 + Math.random() * 0.48))];
+      spawnParticle(
+        tailNode ? tailNode.x : x,
+        tailNode ? tailNode.y : y,
+        dx,
+        dy,
+        false
+      );
     }
 
-    lastX = x;
-    lastY = y;
+    lastPointerX = x;
+    lastPointerY = y;
   }
 
   window.addEventListener("pointermove", (e) => handleMove(e.clientX, e.clientY), { passive: true });
   window.addEventListener("pointerdown", (e) => {
     if (reducedMotion || trailMode === "off") return;
+    if (!capeReady) initCape(e.clientX, e.clientY);
+    capeActive = true;
+    pointerX = e.clientX;
+    pointerY = e.clientY;
+    lastMoveTime = performance.now();
+
+    // Gentle wind gust whips the hanging cape outward on click!
+    const gustDir = Math.random() > 0.5 ? 1 : -1;
+    for (let i = 3; i < nodes.length; i++) {
+      const f = i / nodes.length;
+      nodes[i].ox -= gustDir * 6.5 * f;
+      nodes[i].oy += 3.5 * f;
+    }
+
     ripples.push({
       x: e.clientX,
       y: e.clientY,
@@ -184,14 +372,15 @@
         ? `hsl(${hueClock.toFixed(0)}, 95%, ${theme === "dark" ? 72 : 55}%)`
         : theme === "dark" ? "#ffb3c1" : "#e84a5f",
     });
-    for (let i = 0; i < 12; i++) {
-      spawnCursorParticle(e.clientX, e.clientY, 0, 0, true);
+    for (let i = 0; i < 14; i++) {
+      spawnParticle(e.clientX, e.clientY, 0, 0, true);
     }
   }, { passive: true });
 
   window.addEventListener("pointerleave", () => {
-    lastX = -999;
-    lastY = -999;
+    capeActive = false;
+    lastPointerX = -999;
+    lastPointerY = -999;
   });
 
   function drawPetal(x, y, size, rot, color, alpha) {
@@ -228,7 +417,12 @@
     ctx.restore();
   }
 
-  function tick() {
+  let lastFrame = performance.now();
+  function tick(now) {
+    const dt = Math.min(2.0, Math.max(0.4, (now - lastFrame) / 16.67));
+    lastFrame = now;
+    simTime += 0.01667 * dt;
+
     ctx.clearRect(0, 0, w, h);
 
     // Smooth parallax on backdrop
@@ -241,10 +435,10 @@
 
     // 1. Ambient drifting sakura petals
     for (const p of ambientPetals) {
-      p.sway += 0.018;
-      p.x += p.vx + Math.sin(p.sway) * 0.42;
-      p.y += p.vy;
-      p.rot += p.vrot;
+      p.sway += 0.018 * dt;
+      p.x += (p.vx + Math.sin(p.sway) * 0.42) * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vrot * dt;
       if (p.y > h + 20 || p.x < -30) {
         p.x = Math.random() * (w + 160);
         p.y = -20;
@@ -259,43 +453,50 @@
       );
     }
 
-    // 2. Flowing cursor ribbon
-    if (ribbon.length > 1) {
-      ctx.save();
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      for (let i = 1; i < ribbon.length; i++) {
-        const a = ribbon[i - 1];
-        const b = ribbon[i];
-        const ratio = i / ribbon.length;
-        const alpha = b.life * ratio * (theme === "dark" ? 0.78 : 0.62);
-        const width = Math.max(0.8, b.life * ratio * 7.5);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.lineWidth = width;
-        if (trailMode === "rainbow") {
-          ctx.strokeStyle = `hsla(${b.hue.toFixed(0)}, 95%, ${theme === "dark" ? 68 : 54}%, ${alpha.toFixed(3)})`;
-        } else {
-          ctx.strokeStyle = theme === "dark"
-            ? `rgba(255, 166, 189, ${alpha.toFixed(3)})`
-            : `rgba(232, 74, 95, ${alpha.toFixed(3)})`;
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+    // 2. Flowing silk cape (stays draped under cursor indefinitely while hovering!)
+    if (!reducedMotion && trailMode !== "off" && capeReady) {
+      const targetAlpha = capeActive ? 1 : 0;
+      capeAlpha += (targetAlpha - capeAlpha) * (capeActive ? 0.14 : 0.025);
 
-    for (let i = ribbon.length - 1; i >= 0; i--) {
-      ribbon[i].life -= 0.036;
-      if (ribbon[i].life <= 0) ribbon.splice(i, 1);
+      if (capeAlpha > 0.01) {
+        const idleMs = now - lastMoveTime;
+        const hovering = idleMs > 220;
+        // Soft float while sweeping; natural gravity drape & gentle sway once hovering
+        const grav = hovering ? 0.68 : 0.28;
+        const drag = hovering ? 0.895 : 0.92;
+        const breeze = hovering ? 0.22 : 0.14;
+
+        stepChain(nodes, SEG_LEN, pointerX, pointerY, grav, drag, breeze, 0, dt);
+        stepChain(subNodes, SUB_SEG_LEN, pointerX, pointerY, grav * 1.15, drag * 0.99, breeze * 1.25, 1.8, dt);
+
+        // Occasional gentle sparkle/petal drifting straight off the hanging silk hem
+        if (capeActive && Math.random() < (hovering ? 0.09 : 0.14)) {
+          const idx = Math.floor(nodes.length * (0.65 + Math.random() * 0.34));
+          const tip = nodes[idx];
+          if (tip) spawnParticle(tip.x, tip.y, 0, 1, false);
+        }
+
+        // Slow iridescent shimmer even when hovering motionless
+        if (trailMode === "rainbow") {
+          hueClock = (hueClock + 0.35 * dt) % 360;
+        }
+
+        ctx.save();
+        // Outer soft halo glow behind the cape
+        drawSilkCape(nodes, 25, capeAlpha * (theme === "dark" ? 0.22 : 0.14), trailMode);
+        // Secondary thinner trailing inner ribbon (creates layered anime mantle depth!)
+        drawSilkCape(subNodes, 11.5, capeAlpha * (theme === "dark" ? 0.56 : 0.46), trailMode);
+        // Primary billowing silk cape
+        drawSilkCape(nodes, 19.5, capeAlpha * (theme === "dark" ? 0.82 : 0.68), trailMode);
+        ctx.restore();
+      }
     }
 
     // 3. Click ripples
     for (let i = ripples.length - 1; i >= 0; i--) {
       const rp = ripples[i];
-      rp.r += 2.6;
-      rp.life -= 0.032;
+      rp.r += 2.6 * dt;
+      rp.life -= 0.024 * dt;
       if (rp.life <= 0) {
         ripples.splice(i, 1);
         continue;
@@ -310,15 +511,15 @@
       ctx.restore();
     }
 
-    // 4. Cursor-shed sakura petals & star sparkles
+    // 4. Lingering sakura petals & star sparkles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += p.kind === "petal" ? 0.028 : 0.008;
-      p.vx *= 0.985;
-      p.rot += p.vrot;
-      p.life -= p.decay;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += (p.kind === "petal" ? 0.02 : 0.006) * dt;
+      p.vx *= Math.pow(0.985, dt);
+      p.rot += p.vrot * dt;
+      p.life -= p.decay * dt;
       if (p.life <= 0) {
         particles.splice(i, 1);
         continue;
@@ -330,18 +531,18 @@
       }
     }
 
-    // Subtle soft glow right at live pointer
-    if (pointerX > 0 && !reducedMotion && trailMode !== "off") {
-      const g = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, 18);
+    // Subtle soft glowing brooch dot right where the cape attaches to the cursor
+    if (pointerX > 0 && capeActive && !reducedMotion && trailMode !== "off") {
+      const g = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, 16);
       if (trailMode === "rainbow") {
-        g.addColorStop(0, `hsla(${hueClock.toFixed(0)}, 100%, 82%, 0.42)`);
+        g.addColorStop(0, `hsla(${hueClock.toFixed(0)}, 100%, 88%, 0.65)`);
       } else {
-        g.addColorStop(0, theme === "dark" ? "rgba(255, 182, 198, 0.36)" : "rgba(232, 74, 95, 0.24)");
+        g.addColorStop(0, theme === "dark" ? "rgba(255, 224, 232, 0.58)" : "rgba(232, 74, 95, 0.36)");
       }
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(pointerX, pointerY, 18, 0, Math.PI * 2);
+      ctx.arc(pointerX, pointerY, 16, 0, Math.PI * 2);
       ctx.fill();
     }
 
