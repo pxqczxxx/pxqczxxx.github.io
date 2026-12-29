@@ -48,15 +48,17 @@
 
       <rect x="0" y="346" width="1440" height="174" fill="url(#lakeGrad)" />
 
-      <g class="water-shimmer">
-        <ellipse cx="1095" cy="364" rx="108" ry="5" fill="url(#reflMoon)" />
-        <ellipse cx="1095" cy="382" rx="84" ry="4" fill="url(#reflMoon)" opacity="0.82" />
-        <ellipse cx="1095" cy="402" rx="122" ry="3.5" fill="url(#reflMoon)" opacity="0.62" />
-        <ellipse cx="1095" cy="426" rx="70" ry="3" fill="url(#reflMoon)" opacity="0.4" />
-        <ellipse cx="1095" cy="452" rx="44" ry="2.2" fill="url(#reflMoon)" opacity="0.25" />
+      <!-- Soft crimson moon reflection on the LEFT lake surface -->
+      <g class="water-shimmer moon-water-shimmer">
+        <ellipse cx="265" cy="364" rx="116" ry="5.5" fill="url(#reflMoon)" />
+        <ellipse cx="265" cy="382" rx="90" ry="4.5" fill="url(#reflMoon)" opacity="0.82" />
+        <ellipse cx="265" cy="402" rx="126" ry="3.8" fill="url(#reflMoon)" opacity="0.6" />
+        <ellipse cx="265" cy="424" rx="74" ry="3.2" fill="url(#reflMoon)" opacity="0.4" />
+        <ellipse cx="265" cy="448" rx="46" ry="2.2" fill="url(#reflMoon)" opacity="0.24" />
       </g>
 
-      <g transform="translate(1095, 348)" fill="var(--torii)">
+      <!-- Majestic Torii gate & richer mirrored reflection under the giant sakura branch on the RIGHT -->
+      <g transform="translate(1110, 348) scale(1.22)" fill="var(--torii)">
         <rect x="-56" y="-9" width="16" height="9" rx="2" />
         <rect x="40" y="-9" width="16" height="9" rx="2" />
         <rect x="-51" y="-96" width="9" height="96" />
@@ -65,64 +67,75 @@
         <rect x="-5" y="-99" width="10" height="27" rx="1" />
         <path d="M-92 -106 Q0 -88 92 -106 L88 -95 Q0 -79 -88 -95 Z" />
         <path d="M-95 -110 Q0 -91 95 -110 L92 -103 Q0 -85 -92 -103 Z" fill="var(--ember)" />
-        <g opacity="0.18">
-          <rect x="-51" y="4" width="9" height="58" />
-          <rect x="42" y="4" width="9" height="58" />
-          <rect x="-66" y="38" width="132" height="4.5" rx="2" />
+        <!-- Clearer wavy torii reflection in the calm lake -->
+        <g opacity="0.3">
+          <rect x="-51" y="4" width="9" height="86" />
+          <rect x="42" y="4" width="9" height="86" />
+          <rect x="-68" y="64" width="136" height="5.5" rx="2" />
+          <rect x="-5" y="70" width="10" height="22" rx="1" />
+          <path d="M-88 86 Q0 72 88 86 L84 95 Q0 81 -84 95 Z" />
+          <path d="M-90 91 Q0 76 90 91 L87 98 Q0 84 -87 98 Z" fill="var(--ember)" opacity="0.65" />
+        </g>
+        <!-- Gentle horizontal water-cut ripples across the reflection -->
+        <g fill="var(--lake-bot)" opacity="0.42">
+          <rect x="-98" y="18" width="196" height="2.4" />
+          <rect x="-98" y="34" width="196" height="2.2" />
+          <rect x="-98" y="50" width="196" height="2.8" />
+          <rect x="-98" y="74" width="196" height="2.6" />
+          <rect x="-98" y="88" width="196" height="3" />
         </g>
       </g>
     </svg>
 
-    <svg class="branch" viewBox="0 0 560 320" fill="none">
-      <g stroke-linecap="round">
-        <path d="M580 18 C462 42 368 82 288 138 C228 180 176 202 122 192" stroke="var(--branch)" stroke-width="9" />
-        <path d="M372 82 C322 60 278 44 232 28" stroke="var(--branch)" stroke-width="4.2" />
-        <path d="M312 122 C278 160 248 186 206 212" stroke="var(--branch)" stroke-width="3.2" />
-        <path d="M472 44 C428 80 398 108 364 138" stroke="var(--branch)" stroke-width="3.6" />
-        <path d="M460 56 C442 94 432 126 420 162" stroke="var(--branch)" stroke-width="2.4" />
+    <!-- Grand sweeping sakura bough cascading far from top-right over the torii below -->
+    <svg class="branch" viewBox="0 0 920 560" fill="none">
+      <g stroke-linecap="round" stroke-linejoin="round">
+        <!-- Main sweeping trunk & arched bough -->
+        <path d="M945 18 C795 36 668 78 552 134 C432 192 318 228 192 222 C136 218 92 204 54 184" stroke="var(--branch)" stroke-width="15" />
+        <path d="M945 18 C795 36 668 78 552 134 C432 192 318 228 192 222" stroke="var(--petal-c)" stroke-opacity="0.2" stroke-width="2" />
+        <!-- Secondary graceful arching twigs reaching down & left -->
+        <path d="M685 78 C610 54 532 34 448 22" stroke="var(--branch)" stroke-width="7.5" />
+        <path d="M590 118 C525 188 472 248 412 310 C382 342 362 368 346 404" stroke="var(--branch)" stroke-width="6.5" />
+        <path d="M472 170 C406 214 342 252 272 288 C236 306 212 318 194 334" stroke="var(--branch)" stroke-width="4.8" />
+        <path d="M775 56 C714 114 662 162 612 222 C580 260 558 292 544 334" stroke="var(--branch)" stroke-width="7.2" />
+        <path d="M845 92 C785 152 746 196 710 256 C690 290 676 318 668 348" stroke="var(--branch)" stroke-width="5.2" />
+        <path d="M352 206 C302 170 252 138 206 112" stroke="var(--branch)" stroke-width="4.2" />
+        <path d="M620 158 C652 198 672 232 688 268" stroke="var(--branch)" stroke-width="3.6" />
+        <path d="M438 278 C462 318 476 352 486 392" stroke="var(--branch)" stroke-width="3.2" />
       </g>
-      <g transform="translate(232, 28) scale(1.15)">
-        <circle cx="-7" cy="0" r="7" fill="var(--petal-a)" />
-        <circle cx="7" cy="0" r="7" fill="var(--petal-b)" />
-        <circle cx="0" cy="-7" r="7" fill="var(--petal-c)" />
-        <circle cx="0" cy="6" r="7" fill="var(--petal-a)" />
-        <circle cx="0" cy="0" r="2.6" fill="var(--ember)" />
-      </g>
-      <g transform="translate(312, 108) scale(1.38)">
-        <circle cx="-7" cy="0" r="7" fill="var(--petal-b)" />
-        <circle cx="7" cy="0" r="7" fill="var(--petal-a)" />
-        <circle cx="0" cy="-7" r="7" fill="var(--ember)" opacity="0.88" />
-        <circle cx="0" cy="6" r="7" fill="var(--petal-c)" />
-        <circle cx="0" cy="0" r="2.8" fill="var(--petal-a)" />
-      </g>
-      <g transform="translate(402, 56) scale(1.15)">
-        <circle cx="-7" cy="0" r="7" fill="var(--petal-a)" />
-        <circle cx="7" cy="0" r="7" fill="var(--petal-c)" />
-        <circle cx="0" cy="-7" r="7" fill="var(--petal-b)" />
-        <circle cx="0" cy="6" r="7" fill="var(--petal-b)" />
-        <circle cx="0" cy="0" r="2.5" fill="var(--ember)" />
-      </g>
-      <g transform="translate(208, 208) scale(0.95)">
-        <circle cx="-7" cy="0" r="7" fill="var(--petal-c)" />
-        <circle cx="7" cy="0" r="7" fill="var(--petal-a)" />
-        <circle cx="0" cy="-7" r="7" fill="var(--petal-b)" />
-        <circle cx="0" cy="6" r="7" fill="var(--ember)" opacity="0.8" />
-        <circle cx="0" cy="0" r="2.2" fill="var(--petal-a)" />
-      </g>
-      <g transform="translate(422, 162) scale(0.9)">
-        <circle cx="-7" cy="0" r="7" fill="var(--petal-b)" />
-        <circle cx="7" cy="0" r="7" fill="var(--petal-c)" />
-        <circle cx="0" cy="-7" r="7" fill="var(--petal-a)" />
-        <circle cx="0" cy="6" r="7" fill="var(--petal-c)" />
-        <circle cx="0" cy="0" r="2.2" fill="var(--ember)" />
-      </g>
-      <g transform="translate(124, 192) scale(0.84)">
-        <circle cx="-7" cy="0" r="7" fill="var(--petal-b)" />
-        <circle cx="7" cy="0" r="7" fill="var(--petal-c)" />
-        <circle cx="0" cy="-7" r="7" fill="var(--petal-a)" />
-        <circle cx="0" cy="6" r="7" fill="var(--petal-b)" />
-        <circle cx="0" cy="0" r="2" fill="var(--ember)" />
-      </g>
+
+      <!-- Lush layered blossom clusters hanging naturally along the bough & twigs -->
+      <!-- Helper pattern: 5-petal soft sakura clusters mixed with deep rose buds -->
+      <g transform="translate(868, 42) scale(1.75)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-b)"/><circle cx="5" cy="7" r="6" fill="var(--petal-a)"/><circle cx="0" cy="1" r="2.6" fill="var(--ember)"/></g>
+      <g transform="translate(766, 68) scale(1.9)"><circle cx="-7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-a)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-c)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.8" fill="var(--ember)"/></g>
+      <g transform="translate(652, 92) scale(1.65)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-c)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-b)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.5" fill="var(--ember)"/></g>
+      <g transform="translate(556, 52) scale(1.4)"><circle cx="-7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-c)"/><circle cx="0" cy="1" r="2.4" fill="var(--ember)"/></g>
+      <g transform="translate(454, 28) scale(1.18)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-a)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-c)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.3" fill="var(--ember)"/></g>
+      <g transform="translate(566, 136) scale(1.85)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.6" fill="var(--ember)"/></g>
+      <g transform="translate(468, 174) scale(1.6)"><circle cx="-7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="7" cy="2" r="7" fill="var(--petal-c)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-a)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-b)"/><circle cx="5" cy="7" r="6" fill="var(--petal-a)"/><circle cx="0" cy="1" r="2.4" fill="var(--ember)"/></g>
+      <g transform="translate(362, 206) scale(1.48)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-a)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-c)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.4" fill="var(--ember)"/></g>
+      <g transform="translate(268, 218) scale(1.32)"><circle cx="-7" cy="2" r="7" fill="var(--petal-c)"/><circle cx="7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-b)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.2" fill="var(--ember)"/></g>
+      <g transform="translate(182, 222) scale(1.12)"><circle cx="-7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.1" fill="var(--ember)"/></g>
+      <g transform="translate(68, 188) scale(0.95)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-b)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-c)"/><circle cx="5" cy="7" r="6" fill="var(--petal-a)"/><circle cx="0" cy="1" r="2" fill="var(--ember)"/></g>
+      <g transform="translate(712, 146) scale(1.68)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-c)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-b)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.5" fill="var(--ember)"/></g>
+      <g transform="translate(612, 224) scale(1.42)"><circle cx="-7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-b)"/><circle cx="5" cy="7" r="6" fill="var(--petal-a)"/><circle cx="0" cy="1" r="2.3" fill="var(--ember)"/></g>
+      <g transform="translate(792, 166) scale(1.52)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-a)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-c)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.4" fill="var(--ember)"/></g>
+      <g transform="translate(710, 260) scale(1.28)"><circle cx="-7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.2" fill="var(--ember)"/></g>
+      <g transform="translate(490, 226) scale(1.45)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.3" fill="var(--ember)"/></g>
+      <g transform="translate(414, 308) scale(1.22)"><circle cx="-7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="7" cy="2" r="7" fill="var(--petal-c)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-a)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-b)"/><circle cx="5" cy="7" r="6" fill="var(--petal-a)"/><circle cx="0" cy="1" r="2.1" fill="var(--ember)"/></g>
+      <g transform="translate(348, 398) scale(1.0)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2" fill="var(--ember)"/></g>
+      <g transform="translate(284, 286) scale(1.18)"><circle cx="-7" cy="2" r="7" fill="var(--petal-c)"/><circle cx="7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-b)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2.1" fill="var(--ember)"/></g>
+      <g transform="translate(212, 114) scale(1.08)"><circle cx="-7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2" fill="var(--ember)"/></g>
+      <g transform="translate(546, 326) scale(1.08)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-b)"/><circle cx="5" cy="7" r="6" fill="var(--petal-a)"/><circle cx="0" cy="1" r="2" fill="var(--ember)"/></g>
+      <g transform="translate(670, 344) scale(1.02)"><circle cx="-7" cy="2" r="7" fill="var(--petal-b)"/><circle cx="7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-c)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="2" fill="var(--ember)"/></g>
+      <g transform="translate(486, 386) scale(0.92)"><circle cx="-7" cy="2" r="7" fill="var(--petal-a)"/><circle cx="7" cy="2" r="7" fill="var(--petal-c)"/><circle cx="0" cy="-6" r="7" fill="var(--petal-b)"/><circle cx="-4" cy="7" r="6" fill="var(--petal-a)"/><circle cx="5" cy="7" r="6" fill="var(--petal-b)"/><circle cx="0" cy="1" r="1.9" fill="var(--ember)"/></g>
+      <!-- Scattered tender sakura buds & accents -->
+      <circle cx="830" cy="112" r="5" fill="var(--ember)" opacity="0.72"/>
+      <circle cx="516" cy="96" r="4.2" fill="var(--petal-c)" opacity="0.82"/>
+      <circle cx="316" cy="182" r="4.5" fill="var(--petal-a)" opacity="0.85"/>
+      <circle cx="442" cy="264" r="4.2" fill="var(--petal-b)" opacity="0.82"/>
+      <circle cx="634" cy="296" r="4" fill="var(--petal-c)" opacity="0.78"/>
+      <circle cx="204" cy="328" r="3.8" fill="var(--petal-b)" opacity="0.8"/>
     </svg>
   </div>
 
