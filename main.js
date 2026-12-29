@@ -100,7 +100,7 @@
   // =========================================================================
   const CAPE_NODES = 38;
   const SEG_LEN = 9.5; // ~352px total flowing silk mantle length
-  const CONSTRAINT_ITERS = 9;
+  const CONSTRAINT_ITERS = 10;
   const nodes = [];
   let capeReady = false;
   let capeActive = false;
@@ -140,24 +140,23 @@
     const len = chain.length;
     for (let i = 1; i < len; i++) {
       const n = chain[i];
-      const vx = (n.x - n.ox) * drag;
-      const vy = (n.y - n.oy) * drag;
+      const vx = Math.max(-22, Math.min(22, (n.x - n.ox) * drag));
+      const vy = Math.max(-22, Math.min(22, (n.y - n.oy) * drag));
       n.ox = n.x;
       n.oy = n.y;
 
       const t = i / (len - 1);
       // Gentle silk flutter & twilight breeze grows stronger toward the free hem
       const breeze =
-        Math.sin(simTime * 2.1 + i * 0.28 + breezePhase) * breezeAmp * (0.22 + t * 0.95) +
-        Math.sin(simTime * 4.3 + i * 0.55 + breezePhase) * breezeAmp * 0.28 * t;
-      // Soft lift ripple prevents stiff plumb-line look when hanging still
-      const verticalFlutter = Math.cos(simTime * 1.7 + i * 0.34 + breezePhase) * breezeAmp * 0.12 * t;
+        Math.sin(simTime * 2.0 + i * 0.24 + breezePhase) * breezeAmp * (0.25 + t * 0.85) +
+        Math.sin(simTime * 3.8 + i * 0.45 + breezePhase) * breezeAmp * 0.3 * t;
+      const verticalFlutter = Math.cos(simTime * 1.6 + i * 0.32 + breezePhase) * breezeAmp * 0.08 * t;
 
       n.x += vx + breeze * dt;
       n.y += vy + (gravity + verticalFlutter) * dt;
     }
 
-    // Distance constraints keep the cape flowing like connected silk cloth
+    // Symmetric distance relaxation prevents whip energy injection while keeping cloth smooth
     for (let iter = 0; iter < CONSTRAINT_ITERS; iter++) {
       chain[0].x = anchorX;
       chain[0].y = anchorY;
@@ -172,10 +171,10 @@
           b.x -= dx * diff;
           b.y -= dy * diff;
         } else {
-          a.x += dx * diff * 0.22;
-          a.y += dy * diff * 0.22;
-          b.x -= dx * diff * 0.78;
-          b.y -= dy * diff * 0.78;
+          a.x += dx * diff * 0.5;
+          a.y += dy * diff * 0.5;
+          b.x -= dx * diff * 0.5;
+          b.y -= dy * diff * 0.5;
         }
       }
     }
@@ -461,10 +460,10 @@
       if (capeAlpha > 0.01) {
         const idleMs = now - lastMoveTime;
         const hovering = idleMs > 220;
-        // Soft float while sweeping; natural gravity drape & gentle sway once hovering
-        const grav = hovering ? 0.68 : 0.28;
-        const drag = hovering ? 0.895 : 0.92;
-        const breeze = hovering ? 0.22 : 0.14;
+        // Soft float while sweeping; damped natural gravity drape & gentle sway once hovering
+        const grav = hovering ? 0.58 : 0.26;
+        const drag = hovering ? 0.82 : 0.88;
+        const breeze = hovering ? 0.16 : 0.13;
 
         stepChain(nodes, SEG_LEN, pointerX, pointerY, grav, drag, breeze, 0, dt);
         stepChain(subNodes, SUB_SEG_LEN, pointerX, pointerY, grav * 1.15, drag * 0.99, breeze * 1.25, 1.8, dt);
