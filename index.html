@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pxqczxxx</title>
+  <meta name="description" content="pxqczxxx 的个人主页 — 写代码，造工具，做点有意思的东西。" />
+  <meta property="og:title" content="pxqczxxx" />
+  <meta property="og:description" content="写代码，造工具，做点有意思的东西。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://pxqczxxx.github.io/" />
+  <link rel="icon" href="https://github.com/pxqczxxx.png" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- Full-viewport painted twilight/dawn backdrop -->
+  <div class="backdrop" aria-hidden="true">
+    <div class="sky-wash"></div>
+    <div class="stars" id="stars"></div>
+
+    <div class="moon-wrap" id="parallax-moon">
+      <div class="moon-halo"></div>
+      <div class="moon-disc"></div>
+    </div>
+
+    <svg class="scenery" id="parallax-scenery" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice" fill="none">
+      <defs>
+        <linearGradient id="mtnBack" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="var(--mtn-back-top)" />
+          <stop offset="100%" stop-color="var(--mtn-back-bot)" />
+        </linearGradient>
+        <linearGradient id="mtnFront" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="var(--mtn-front-top)" />
+          <stop offset="100%" stop-color="var(--mtn-front-bot)" />
+        </linearGradient>
+        <linearGradient id="lakeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="var(--lake-top)" />
+          <stop offset="100%" stop-color="var(--lake-bot)" />
+        </linearGradient>
+        <linearGradient id="reflMoon" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="var(--moon-refl)" stop-opacity="0.5" />
+          <stop offset="100%" stop-color="var(--moon-refl)" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+
+      <path d="M0 320 Q160 228 320 276 T670 218 T1030 264 T1440 202 L1440 370 L0 370 Z" fill="url(#mtnBack)" />
+      <path d="M0 356 Q220 288 460 326 T890 278 T1260 318 T1440 286 L1440 385 L0 385 Z" fill="url(#mtnFront)" />
+
+      <rect x="0" y="346" width="1440" height="174" fill="url(#lakeGrad)" />
+
+      <g class="water-shimmer">
+        <ellipse cx="1095" cy="364" rx="108" ry="5" fill="url(#reflMoon)" />
+        <ellipse cx="1095" cy="382" rx="84" ry="4" fill="url(#reflMoon)" opacity="0.82" />
+        <ellipse cx="1095" cy="402" rx="122" ry="3.5" fill="url(#reflMoon)" opacity="0.62" />
+        <ellipse cx="1095" cy="426" rx="70" ry="3" fill="url(#reflMoon)" opacity="0.4" />
+        <ellipse cx="1095" cy="452" rx="44" ry="2.2" fill="url(#reflMoon)" opacity="0.25" />
+      </g>
+
+      <g transform="translate(1095, 348)" fill="var(--torii)">
+        <rect x="-56" y="-9" width="16" height="9" rx="2" />
+        <rect x="40" y="-9" width="16" height="9" rx="2" />
+        <rect x="-51" y="-96" width="9" height="96" />
+        <rect x="42" y="-96" width="9" height="96" />
+        <rect x="-70" y="-76" width="140" height="7" rx="1.5" />
+        <rect x="-5" y="-99" width="10" height="27" rx="1" />
+        <path d="M-92 -106 Q0 -88 92 -106 L88 -95 Q0 -79 -88 -95 Z" />
+        <path d="M-95 -110 Q0 -91 95 -110 L92 -103 Q0 -85 -92 -103 Z" fill="var(--ember)" />
+        <g opacity="0.18">
+          <rect x="-51" y="4" width="9" height="58" />
+          <rect x="42" y="4" width="9" height="58" />
+          <rect x="-66" y="38" width="132" height="4.5" rx="2" />
+        </g>
+      </g>
+    </svg>
+
+    <svg class="branch" viewBox="0 0 560 320" fill="none">
+      <g stroke-linecap="round">
+        <path d="M580 18 C462 42 368 82 288 138 C228 180 176 202 122 192" stroke="var(--branch)" stroke-width="9" />
+        <path d="M372 82 C322 60 278 44 232 28" stroke="var(--branch)" stroke-width="4.2" />
+        <path d="M312 122 C278 160 248 186 206 212" stroke="var(--branch)" stroke-width="3.2" />
+        <path d="M472 44 C428 80 398 108 364 138" stroke="var(--branch)" stroke-width="3.6" />
+        <path d="M460 56 C442 94 432 126 420 162" stroke="var(--branch)" stroke-width="2.4" />
+      </g>
+      <g transform="translate(232, 28) scale(1.15)">
+        <circle cx="-7" cy="0" r="7" fill="var(--petal-a)" />
+        <circle cx="7" cy="0" r="7" fill="var(--petal-b)" />
+        <circle cx="0" cy="-7" r="7" fill="var(--petal-c)" />
+        <circle cx="0" cy="6" r="7" fill="var(--petal-a)" />
+        <circle cx="0" cy="0" r="2.6" fill="var(--ember)" />
+      </g>
+      <g transform="translate(312, 108) scale(1.38)">
+        <circle cx="-7" cy="0" r="7" fill="var(--petal-b)" />
+        <circle cx="7" cy="0" r="7" fill="var(--petal-a)" />
+        <circle cx="0" cy="-7" r="7" fill="var(--ember)" opacity="0.88" />
+        <circle cx="0" cy="6" r="7" fill="var(--petal-c)" />
+        <circle cx="0" cy="0" r="2.8" fill="var(--petal-a)" />
+      </g>
+      <g transform="translate(402, 56) scale(1.15)">
+        <circle cx="-7" cy="0" r="7" fill="var(--petal-a)" />
+        <circle cx="7" cy="0" r="7" fill="var(--petal-c)" />
+        <circle cx="0" cy="-7" r="7" fill="var(--petal-b)" />
+        <circle cx="0" cy="6" r="7" fill="var(--petal-b)" />
+        <circle cx="0" cy="0" r="2.5" fill="var(--ember)" />
+      </g>
+      <g transform="translate(208, 208) scale(0.95)">
+        <circle cx="-7" cy="0" r="7" fill="var(--petal-c)" />
+        <circle cx="7" cy="0" r="7" fill="var(--petal-a)" />
+        <circle cx="0" cy="-7" r="7" fill="var(--petal-b)" />
+        <circle cx="0" cy="6" r="7" fill="var(--ember)" opacity="0.8" />
+        <circle cx="0" cy="0" r="2.2" fill="var(--petal-a)" />
+      </g>
+      <g transform="translate(422, 162) scale(0.9)">
+        <circle cx="-7" cy="0" r="7" fill="var(--petal-b)" />
+        <circle cx="7" cy="0" r="7" fill="var(--petal-c)" />
+        <circle cx="0" cy="-7" r="7" fill="var(--petal-a)" />
+        <circle cx="0" cy="6" r="7" fill="var(--petal-c)" />
+        <circle cx="0" cy="0" r="2.2" fill="var(--ember)" />
+      </g>
+      <g transform="translate(124, 192) scale(0.84)">
+        <circle cx="-7" cy="0" r="7" fill="var(--petal-b)" />
+        <circle cx="7" cy="0" r="7" fill="var(--petal-c)" />
+        <circle cx="0" cy="-7" r="7" fill="var(--petal-a)" />
+        <circle cx="0" cy="6" r="7" fill="var(--petal-b)" />
+        <circle cx="0" cy="0" r="2" fill="var(--ember)" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- Interactive full-screen ambient sakura + mouse trail canvas -->
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- Open, borderless foreground content floating cleanly over the backdrop -->
+  <main class="stage">
+    <header class="intro">
+      <a class="avatar-link" href="https://github.com/pxqczxxx" target="_blank" rel="noopener noreferrer" aria-label="pxqczxxx GitHub 主页">
+        <img class="avatar" src="https://github.com/pxqczxxx.png" alt="pxqczxxx 头像" />
+      </a>
+      <h1>pxqczxxx</h1>
+      <p class="tagline">写代码，造工具，做点有意思的东西。</p>
+      <p class="bio">在折腾 AI Agent、本地检索增强（RAG）和各种能帮自己偷懒的自动化小工具。</p>
+    </header>
+
+    <section class="projects" aria-labelledby="projects-heading">
+      <h2 id="projects-heading">开源项目</h2>
+      <ul class="project-list">
+        <li>
+          <a href="https://github.com/pxqczxxx/memguard-rag" target="_blank" rel="noopener noreferrer">
+            <span class="proj-name">memguard-rag</span>
+            <span class="proj-desc">本地优先的个人知识库，四阶段混合检索（SQLite FTS5 + bge-m3 + Rerank）、只读 MCP 与双层隐私护栏</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/pxqczxxx/creator-mcp-oss" target="_blank" rel="noopener noreferrer">
+            <span class="proj-name">creator-mcp-oss</span>
+            <span class="proj-desc">面向 B 站、抖音、小红书、微信视频号的四平台运营 MCP，并发 CDP 大视频直传与复核门禁</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/pxqczxxx/dsh-commander" target="_blank" rel="noopener noreferrer">
+            <span class="proj-name">dsh-commander</span>
+            <span class="proj-desc">零依赖 Node.js Stdio MCP，让主控 Agent 多轮指挥、验收并打回返工本机 DeepSeek Harness</span>
+          </a>
+        </li>
+      </ul>
+    </section>
+
+    <section class="snake-section" aria-labelledby="snake-heading">
+      <h2 id="snake-heading">活跃轨迹</h2>
+      <img
+        id="snake-img"
+        class="snake-img"
+        src="https://raw.githubusercontent.com/pxqczxxx/pxqczxxx/output/github-snake-dark.svg"
+        alt="GitHub 活跃贡献彩虹贪吃蛇"
+      />
+    </section>
+
+    <footer class="foot">
+      <a class="gh-link" href="https://github.com/pxqczxxx" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <p class="whisper">保持好奇，慢慢造物。</p>
+    </footer>
+  </main>
+
+  <!-- Quiet borderless corner toggles (no heavy toolbar boxes) -->
+  <nav class="corner-controls" aria-label="页面外观与拖尾切换">
+    <button type="button" id="theme-toggle" class="ctrl-btn">浅色</button>
+    <button type="button" id="trail-toggle" class="ctrl-btn">樱瓣拖尾</button>
+  </nav>
+
+  <script src="./main.js"></script>
+</body>
+</html>
