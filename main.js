@@ -96,10 +96,227 @@
   }));
 
   // =========================================================================
-  // Airy Kitsune Fox Tail Physics (light, silky, slender fur brush!)
+  // 20,000-Strand Procedural Silky Fox Tail Sprite Baker (baked once per mode!)
+  // Supersampled onto an offscreen canvas, then smoothly deformed along the
+  // Verlet physics spine at 60 FPS with zero polygon cutouts or color seams.
+  // =========================================================================
+  const SPR_W = 1200;
+  const SPR_H = 300;
+  const SPR_CY = SPR_H * 0.5;
+  const FUR_CACHE = new Map();
+
+  function rngFactory(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function smoothstep(edge0, edge1, x) {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function sampleStops(stops, t) {
+    const clamped = Math.max(0, Math.min(1, t));
+    for (let i = 0; i < stops.length - 1; i++) {
+      const a = stops[i];
+      const b = stops[i + 1];
+      if (clamped >= a[0] && clamped <= b[0]) {
+        const u = (clamped - a[0]) / Math.max(1e-6, b[0] - a[0]);
+        // Cosine easing removes all perceived gradient bands/seams
+        const e = 0.5 - 0.5 * Math.cos(u * Math.PI);
+        return [
+          lerp(a[1], b[1], e),
+          lerp(a[2], b[2], e),
+          lerp(a[3], b[3], e),
+        ];
+      }
+    }
+    const last = stops[stops.length - 1];
+    return [last[1], last[2], last[3]];
+  }
+
+  function tailRadiusPx(u) {
+    // Graceful silky plume: slim collar -> airy teardrop swell -> wispy tapered tip
+    const base = 7;
+    const body = 68 * Math.pow(Math.sin(Math.pow(Math.min(1, u), 0.78) * Math.PI), 0.85);
+    const tipFade = 1 - smoothstep(0.76, 1.0, u) * 0.78;
+    return base * (1 - u * 0.9) + body * tipFade;
+  }
+
+  function bakeFoxTailSprite(style, themeName) {
+    const key = `${style}:${themeName}`;
+    if (FUR_CACHE.has(key)) return FUR_CACHE.get(key);
+
+    const off = document.createElement("canvas");
+    off.width = SPR_W;
+    off.height = SPR_H;
+    const c = off.getContext("2d");
+    const rand = rngFactory(style === "rainbow" ? 90210 : 42077);
+    const isDark = themeName === "dark";
+
+    // Ultra-smooth continuous RGB stops along tail length (ZERO abrupt seams!)
+    const sakuraMid = isDark
+      ? [
+          [0.0, 146, 46, 76],
+          [0.2, 212, 86, 118],
+          [0.42, 245, 144, 170],
+          [0.64, 255, 206, 218],
+          [0.82, 255, 238, 244],
+          [1.0, 255, 252, 254],
+        ]
+      : [
+          [0.0, 168, 62, 92],
+          [0.22, 224, 96, 126],
+          [0.45, 248, 152, 176],
+          [0.68, 255, 208, 220],
+          [0.84, 255, 238, 244],
+          [1.0, 255, 252, 254],
+        ];
+
+    const rainbowMid = isDark
+      ? [
+          [0.0, 158, 62, 108],
+          [0.2, 226, 106, 158],
+          [0.4, 200, 134, 232],
+          [0.58, 148, 176, 248],
+          [0.74, 188, 224, 252],
+          [0.88, 240, 244, 255],
+          [1.0, 255, 254, 255],
+        ]
+      : [
+          [0.0, 172, 68, 112],
+          [0.22, 224, 98, 152],
+          [0.44, 178, 114, 218],
+          [0.62, 124, 156, 234],
+          [0.78, 192, 222, 248],
+          [0.9, 242, 244, 254],
+          [1.0, 255, 254, 255],
+        ];
+
+    const stops = style === "rainbow" ? rainbowMid : sakuraMid;
+
+    // 1. Subtle velvety ambient under-volume so zero empty background leaks through center spine
+    const volLen = 140;
+    for (let i = 0; i < volLen; i++) {
+      const u = i / (volLen - 1);
+      const x = 18 + u * (SPR_W - 110);
+      const r = tailRadiusPx(u) * 0.72;
+      const [cr, cg, cb] = sampleStops(stops, u);
+      const g = c.createRadialGradient(x, SPR_CY, r * 0.05, x, SPR_CY, r);
+      g.addColorStop(0, `rgba(${Math.round(cr * 0.72)}, ${Math.round(cg * 0.62)}, ${Math.round(cb * 0.72)}, 0.16)`);
+      g.addColorStop(1, `rgba(${Math.round(cr * 0.72)}, ${Math.round(cg * 0.62)}, ${Math.round(cb * 0.72)}, 0)`);
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(x, SPR_CY, r, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // 2. Render 20,000 real individual silky Bezier hairs across 4 back-to-front depth passes!
+    // Pass: [count, minWidth, maxWidth, minLen, maxLen, alphaScale, lightBias, spreadMul]
+    const passes = [
+      { count: 5000, w0: 1.15, w1: 2.05, l0: 38, l1: 72, a0: 0.11, a1: 0.22, tone: -0.26, spread: 0.92 }, // deep soft undercoat
+      { count: 8000, w0: 0.62, w1: 1.18, l0: 46, l1: 92, a0: 0.18, a1: 0.34, tone: 0.0,   spread: 0.98 }, // silky mid-coat fur
+      { count: 5000, w0: 0.40, w1: 0.80, l0: 54, l1: 108, a0: 0.22, a1: 0.46, tone: 0.24,  spread: 0.94 }, // moonlit silky upper sheen
+      { count: 2000, w0: 0.28, w1: 0.56, l0: 66, l1: 132, a0: 0.26, a1: 0.54, tone: 0.36,  spread: 1.24 }, // backlit gossamer flyaways
+    ];
+
+    c.lineCap = "round";
+
+    for (const p of passes) {
+      for (let i = 0; i < p.count; i++) {
+        // Skew distribution slightly toward fuller plush mid-to-tip body
+        const rawU = rand();
+        const u = Math.pow(rawU, 0.92) * 0.94;
+        const rad = tailRadiusPx(u);
+        const startX = 16 + u * (SPR_W - 125);
+
+        // Signed radial position across cross-section (-1 = upper lit rim, +1 = lower shaded underside)
+        const vNorm = (rand() + rand() - 1) * p.spread;
+        const startY = SPR_CY + vNorm * rad * 0.58;
+
+        // Hairs sweep gracefully backward (to +x), curving outward slightly then hugging the flow back in
+        const hairLen = lerp(p.l0, p.l1, rand()) * (0.58 + 0.55 * Math.sin(Math.min(1, u) * Math.PI * 0.92));
+        const endU = Math.min(1, u + hairLen / (SPR_W - 110));
+        const endRad = tailRadiusPx(endU);
+
+        // Flyaways fan slightly further outside the envelope for soft backlit fur silhouette
+        const outBoost = p.spread > 1.1 ? (1.06 + rand() * 0.34) : (0.72 + rand() * 0.46);
+        const endY = SPR_CY + Math.sign(vNorm || (rand() > 0.5 ? 1 : -1)) * Math.min(SPR_H * 0.47, Math.abs(vNorm) * endRad * outBoost + (rand() - 0.5) * 6);
+        const endX = startX + hairLen;
+
+        // Silky S-curve control points
+        const c1x = startX + hairLen * 0.38;
+        const c1y = lerp(startY, endY, 0.62) + (rand() - 0.5) * 7;
+        const c2x = startX + hairLen * 0.72;
+        const c2y = endY + (rand() - 0.5) * 5;
+
+        // Continuous color + natural anisotropic lighting (upper rim lit, underside shadowed)
+        // Slight per-hair offset breaks up any artificial flatness
+        const colorU = Math.min(1, Math.max(0, u + (endU - u) * 0.45 + (rand() - 0.5) * 0.05));
+        const [br, bg, bb] = sampleStops(stops, colorU);
+
+        // Upper-side moonlight rim & soft curved glossy hair sheen across u=0.22..0.68
+        const topLight = -vNorm * 0.16;
+        const silkSheen = Math.exp(-Math.pow((u - 0.48) / 0.2, 2)) * Math.exp(-Math.pow((vNorm + 0.25) / 0.55, 2)) * 0.28;
+        const microJitter = (rand() - 0.5) * 0.12;
+        const lumMod = Math.max(-0.34, Math.min(0.45, p.tone + topLight + silkSheen + microJitter));
+
+        const r = lumMod >= 0 ? lerp(br, 255, lumMod) : br * (1 + lumMod * 0.85);
+        const g = lumMod >= 0 ? lerp(bg, 250, lumMod) : bg * (1 + lumMod * 0.92);
+        const b = lumMod >= 0 ? lerp(bb, 253, lumMod) : bb * (1 + lumMod * 0.78);
+
+        const tipAlphaBoost = smoothstep(0.65, 0.95, colorU) * 0.16;
+        const baseA = lerp(p.a0, p.a1, rand()) + tipAlphaBoost;
+        const rootFade = smoothstep(0.0, 0.035, u) * 0.5 + 0.5;
+        const aEnd = Math.max(0.02, Math.min(0.85, baseA * rootFade));
+
+        // Per-strand linear fade makes every hair taper invisibly into gossamer mist
+        const hg = c.createLinearGradient(startX, startY, endX, endY);
+        const rgb = `${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}`;
+        hg.addColorStop(0, `rgba(${rgb}, ${(aEnd * 0.18).toFixed(3)})`);
+        hg.addColorStop(0.28, `rgba(${rgb}, ${aEnd.toFixed(3)})`);
+        hg.addColorStop(0.72, `rgba(${rgb}, ${(aEnd * 0.88).toFixed(3)})`);
+        hg.addColorStop(1, `rgba(${rgb}, 0)`);
+
+        c.strokeStyle = hg;
+        c.lineWidth = lerp(p.w0, p.w1, rand());
+        c.beginPath();
+        c.moveTo(startX, startY);
+        c.bezierCurveTo(c1x, c1y, c2x, c2y, endX, endY);
+        c.stroke();
+      }
+    }
+
+    // 3. Soft silky tip feathering (no hard right canvas cut)
+    c.globalCompositeOperation = "destination-in";
+    const mask = c.createLinearGradient(0, 0, SPR_W, 0);
+    mask.addColorStop(0, "rgba(0,0,0,0.0)");
+    mask.addColorStop(0.03, "rgba(0,0,0,0.85)");
+    mask.addColorStop(0.08, "rgba(0,0,0,1.0)");
+    mask.addColorStop(0.92, "rgba(0,0,0,1.0)");
+    mask.addColorStop(1.0, "rgba(0,0,0,0.0)");
+    c.fillStyle = mask;
+    c.fillRect(0, 0, SPR_W, SPR_H);
+    c.globalCompositeOperation = "source-over";
+
+    FUR_CACHE.set(key, off);
+    return off;
+  }
+
+  // =========================================================================
+  // Light, Airy Verlet Physics Spine (drapes softly on hover, zero bounce!)
   // =========================================================================
   const TAIL_NODES = 34;
-  const SEG_LEN = 8.4; // ~277px sleek, feather-light fox tail
+  const SEG_LEN = 8.4; // ~277px graceful flowing length
   const CONSTRAINT_ITERS = 10;
   const nodes = [];
   let tailReady = false;
@@ -112,39 +329,6 @@
   let lastMoveTime = 0;
   let hueClock = 340;
   let simTime = 0;
-
-  // Deterministic fur-lock anatomy table (zero frame flicker; tufts wave smoothly in wind!)
-  const furLocks = [];
-  function seeded(n) {
-    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
-    return x - Math.floor(x);
-  }
-  for (let i = 1; i < TAIL_NODES - 1; i++) {
-    const t = i / (TAIL_NODES - 1);
-    // Dense layered fur tufts: under-layer (shadow), mid-layer (body), upper-layer (lit rim)
-    const count = t > 0.2 ? 4 : 3;
-    for (let k = 0; k < count; k++) {
-      const r1 = seeded(i * 19 + k * 7 + 1);
-      const r2 = seeded(i * 31 + k * 13 + 2);
-      const r3 = seeded(i * 43 + k * 17 + 3);
-      const side = k % 2 === 0 ? 1 : -1;
-      // Offset across the tail cross-section (-1 = shadow underside, +1 = moonlit top)
-      const band = (k < 2 ? 0.55 : 0.16) * side * (0.7 + r1 * 0.45);
-      furLocks.push({
-        idx: i,
-        t,
-        side,
-        band,
-        flare: 0.14 + r2 * 0.2, // silky sleek tuft flare even during tight curls!
-        lenMul: 0.78 + r3 * 0.58,
-        widthMul: 0.75 + r1 * 0.5,
-        curl: (r2 - 0.35) * 0.32,
-        phase: i * 0.42 + k * 1.15,
-        shade: r3, // deterministic tone variation for real strand depth
-        isGuard: k >= 2, // fine glistening guard hairs on top layer
-      });
-    }
-  }
 
   function initTail(x, y) {
     nodes.length = 0;
@@ -169,17 +353,15 @@
       n.oy = n.y;
 
       const t = i / (len - 1);
-      // Feather-light buoyant sway — stronger & airier toward the fluffy white tip
       const breeze =
-        Math.sin(simTime * 2.15 + i * 0.26) * breezeAmp * (0.28 + t * 0.92) +
-        Math.sin(simTime * 4.2 + i * 0.48) * breezeAmp * 0.32 * t;
-      const liftRipple = Math.cos(simTime * 1.65 + i * 0.33) * breezeAmp * 0.14 * t;
+        Math.sin(simTime * 2.0 + i * 0.25) * breezeAmp * (0.28 + t * 0.92) +
+        Math.sin(simTime * 3.9 + i * 0.46) * breezeAmp * 0.3 * t;
+      const liftRipple = Math.cos(simTime * 1.6 + i * 0.32) * breezeAmp * 0.14 * t;
 
       n.x += vx + breeze * dt;
       n.y += vy + (gravity + liftRipple) * dt;
     }
 
-    // Symmetric relaxation keeps movement silky and prevents pendulum whip overshoot
     for (let iter = 0; iter < CONSTRAINT_ITERS; iter++) {
       chain[0].x = anchorX;
       chain[0].y = anchorY;
@@ -204,286 +386,51 @@
   }
 
   /**
-   * Slender, airy kitsune tail silhouette: narrow at base, gently plush around 56%,
-   * tapering smoothly into a fine fluffy snow-white brush tip.
+   * Deform the supersampled 20,000-hair sprite seamlessly across the curved Verlet spine
+   * using 64 overlapping affine slices (zero seam gaps, 60 FPS!).
    */
-  function tailHalfWidth(t) {
-    // Sleek root -> plush sculpted mid-tail (~11px core, ~16px with flared fur locks) -> crisp brush tip
-    const base = 2.0;
-    const swell = Math.pow(Math.sin(Math.pow(t, 0.82) * Math.PI), 0.72);
-    const tipTaper = 1 - Math.pow(t, 3.0) * 0.78;
-    return base * (1 - t) + 11.2 * swell * tipTaper;
-  }
-
-  /**
-   * 3-tone painterly fur palette:
-   *  tone = "shadow" (underside depth), "mid" (main plush fur), "lit" (rim light & guard hairs)
-   * Interlocking jagged white-tip boundary at t ~ 0.62..0.74 (seeded per lock, NOT a flat fade!).
-   */
-  function lockFurColor(t, style, tone, seedVal, alpha) {
-    const isDark = theme === "dark";
-    const isWhiteTip = t > 0.6 + (seedVal - 0.5) * 0.14;
-
-    if (isWhiteTip) {
-      if (tone === "shadow") {
-        return isDark
-          ? `rgba(214, 198, 212, ${alpha.toFixed(3)})`
-          : `rgba(218, 198, 208, ${alpha.toFixed(3)})`;
-      }
-      if (tone === "lit") {
-        return `rgba(255, 255, 255, ${Math.min(1, alpha * 1.05).toFixed(3)})`;
-      }
-      return isDark
-        ? `rgba(252, 242, 247, ${alpha.toFixed(3)})`
-        : `rgba(255, 248, 250, ${alpha.toFixed(3)})`;
-    }
-
-    if (style === "rainbow") {
-      // Dreamy aurora kitsune: coral-rose -> orchid -> lavender -> sky cyan -> interlocking white tip
-      const stops = [346, 314, 266, 214];
-      const seg = Math.min(stops.length - 1.001, (t / 0.68) * (stops.length - 1));
-      const lo = Math.floor(Math.max(0, seg));
-      const hi = Math.min(stops.length - 1, lo + 1);
-      const f = seg - lo;
-      let dh = stops[hi] - stops[lo];
-      if (dh > 180) dh -= 360;
-      if (dh < -180) dh += 360;
-      const hVal = (stops[lo] + dh * f + 360) % 360;
-      const sat = tone === "shadow" ? 58 : tone === "lit" ? 80 : 76;
-      const lum = isDark
-        ? (tone === "shadow" ? 38 : tone === "lit" ? 88 : 66)
-        : (tone === "shadow" ? 46 : tone === "lit" ? 84 : 64);
-      return `hsla(${hVal.toFixed(0)}, ${sat}%, ${(lum + (seedVal - 0.5) * 6).toFixed(0)}%, ${alpha.toFixed(3)})`;
-    }
-
-    // Classic Sakura Kitsune: warm deep berry shadow, plush coral-sakura body, pearlescent blush rim
-    const warm = Math.round((seedVal - 0.5) * 16);
-    if (tone === "shadow") {
-      return isDark
-        ? `rgba(${152 + warm}, ${52 + Math.round(t * 28)}, ${78 + Math.round(t * 32)}, ${alpha.toFixed(3)})`
-        : `rgba(${176 + warm}, ${76 + Math.round(t * 26)}, ${102 + Math.round(t * 28)}, ${alpha.toFixed(3)})`;
-    }
-    if (tone === "lit") {
-      return isDark
-        ? `rgba(255, ${204 + Math.round(t * 36)}, ${218 + Math.round(t * 28)}, ${alpha.toFixed(3)})`
-        : `rgba(255, ${224 + Math.round(t * 24)}, ${234 + Math.round(t * 16)}, ${alpha.toFixed(3)})`;
-    }
-    return isDark
-      ? `rgba(${238 + warm}, ${106 + Math.round(t * 78)}, ${138 + Math.round(t * 62)}, ${alpha.toFixed(3)})`
-      : `rgba(${232 + warm}, ${108 + Math.round(t * 74)}, ${138 + Math.round(t * 58)}, ${alpha.toFixed(3)})`;
-  }
-
-  /**
-   * Draw one individual pointed curved fur tuft (real sculpted lock, zero blur!).
-   */
-  function drawFurLockPolygon(bx, by, tx, ty, nx, ny, length, halfW, flareSign, flareAmt, curlAmt, color) {
-    // Direction bends smoothly backward along tail tangent and flares softly outward
-    const ang = flareSign * flareAmt;
-    const ca = Math.cos(ang);
-    const sa = Math.sin(ang);
-    const dx = tx * ca - ty * sa;
-    const dy = tx * sa + ty * ca;
-    const px = -dy;
-    const py = dx;
-
-    const tipX = bx + dx * length + px * curlAmt * length * flareSign;
-    const tipY = by + dy * length + py * curlAmt * length * flareSign;
-
-    const c1x = bx + dx * length * 0.42 + px * halfW;
-    const c1y = by + dy * length * 0.42 + py * halfW;
-    const c2x = bx + dx * length * 0.42 - px * halfW;
-    const c2y = by + dy * length * 0.42 - py * halfW;
-
-    ctx.beginPath();
-    ctx.moveTo(bx + px * halfW * 0.85, by + py * halfW * 0.85);
-    ctx.quadraticCurveTo(c1x, c1y, tipX, tipY);
-    ctx.quadraticCurveTo(c2x, c2y, bx - px * halfW * 0.85, by - py * halfW * 0.85);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-  }
-
-  function drawFoxTail(chain, alpha, style) {
+  function drawDeformedFurTail(chain, alpha, style) {
+    const sprite = bakeFoxTailSprite(style, theme);
+    const SLICES = 64;
+    const dstHalfH = 42; // slender airy height where all 20,000 gossamer hairs sing clearly!
     const len = chain.length;
-    if (len < 3) return;
 
-    const spine = [];
-    for (let i = 0; i < len; i++) {
-      const prev = chain[Math.max(0, i - 1)];
-      const next = chain[Math.min(len - 1, i + 1)];
-      let tx = next.x - prev.x;
-      let ty = next.y - prev.y;
-      const d = Math.hypot(tx, ty) || 1;
-      tx /= d;
-      ty /= d;
-      const nx = -ty;
-      const ny = tx;
-      const t = i / (len - 1);
-      const hw = Math.max(1.0, tailHalfWidth(t));
-      spine.push({ x: chain[i].x, y: chain[i].y, tx, ty, nx, ny, t, hw });
+    // Resample spline smoothly at SLICES+1 uniform positions
+    const pts = [];
+    for (let s = 0; s <= SLICES; s++) {
+      const f = (s / SLICES) * (len - 1);
+      const i0 = Math.floor(f);
+      const i1 = Math.min(len - 1, i0 + 1);
+      const frac = f - i0;
+      pts.push({
+        x: lerp(chain[i0].x, chain[i1].x, frac),
+        y: lerp(chain[i0].y, chain[i1].y, frac),
+      });
     }
 
-    // Light comes gently from upper-left/moon; compute dot against world "up" (-0.25, -1)
-    const lx = -0.25;
-    const ly = -0.97;
+    const srcSliceW = SPR_W / SLICES;
+    const padSrc = 2.6; // subtle overlap hides curve wedge gaps completely
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
-    // Layer 1: Soft dark plush undercoat along inner core (gives 3D thickness beneath fur locks)
-    for (let i = 1; i < len - 1; i++) {
-      const s = spine[i];
-      const uLen = 10 + s.hw * 1.4;
-      drawFurLockPolygon(
-        s.x - s.tx * 3,
-        s.y - s.ty * 3,
-        s.tx,
-        s.ty,
-        s.nx,
-        s.ny,
-        uLen,
-        s.hw * 0.86,
-        1,
-        0,
-        0,
-        lockFurColor(s.t, style, "shadow", 0.5, 0.92)
-      );
-    }
+    for (let s = 0; s < SLICES; s++) {
+      const a = pts[s];
+      const b = pts[s + 1];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const segD = Math.hypot(dx, dy) || 0.01;
+      const ang = Math.atan2(dy, dx);
 
-    // Layer 2: Shadow-side flared outer fur locks (drawn first so lit tufts overlap naturally!)
-    for (const lk of furLocks) {
-      const s = spine[lk.idx];
-      if (!s) continue;
-      // Check whether this normal side faces away from the top moonlight
-      const sideDot = (s.nx * lk.side) * lx + (s.ny * lk.side) * ly;
-      if (sideDot >= 0) continue;
+      const sx = Math.max(0, s * srcSliceW - padSrc * 0.5);
+      const sw = Math.min(SPR_W - sx, srcSliceW + padSrc);
+      const dstPad = (padSrc * 0.5 / srcSliceW) * segD;
 
-      const ruffle = Math.sin(simTime * 3.1 - lk.phase) * 0.055;
-      const bx = s.x + s.nx * lk.band * s.hw * 0.58;
-      const by = s.y + s.ny * lk.band * s.hw * 0.58;
-      const lockLen = (9.5 + s.hw * 1.38) * lk.lenMul * (1 - s.t * 0.14);
-      const lockW = (2.3 + s.hw * 0.3) * lk.widthMul;
-      drawFurLockPolygon(
-        bx,
-        by,
-        s.tx,
-        s.ty,
-        s.nx,
-        s.ny,
-        lockLen,
-        lockW,
-        lk.side,
-        lk.flare + ruffle,
-        lk.curl,
-        lockFurColor(lk.t, style, "shadow", lk.shade, 0.95)
-      );
-    }
-
-    // Layer 3: Plush midtone overlapping fur locks across the whole tail body
-    for (const lk of furLocks) {
-      const s = spine[lk.idx];
-      if (!s) continue;
-      const ruffle = Math.sin(simTime * 3.1 - lk.phase) * 0.055;
-      const bx = s.x + s.nx * lk.band * s.hw * 0.44;
-      const by = s.y + s.ny * lk.band * s.hw * 0.44;
-      const lockLen = (10 + s.hw * 1.48) * lk.lenMul * (1 - s.t * 0.12);
-      const lockW = (2.4 + s.hw * 0.3) * lk.widthMul;
-      drawFurLockPolygon(
-        bx,
-        by,
-        s.tx,
-        s.ty,
-        s.nx,
-        s.ny,
-        lockLen,
-        lockW,
-        lk.side,
-        lk.flare * 0.85 + ruffle,
-        lk.curl * 0.85,
-        lockFurColor(lk.t, style, "mid", lk.shade, 0.96)
-      );
-    }
-
-    // Layer 4: Sunlit / moonlit top-side fur locks catching bright cream & blush highlight!
-    for (const lk of furLocks) {
-      const s = spine[lk.idx];
-      if (!s) continue;
-      const sideDot = (s.nx * lk.side) * lx + (s.ny * lk.side) * ly;
-      if (sideDot < -0.1) continue;
-
-      const ruffle = Math.sin(simTime * 3.1 - lk.phase) * 0.06;
-      const bx = s.x + s.nx * lk.band * s.hw * 0.36;
-      const by = s.y + s.ny * lk.band * s.hw * 0.36;
-      const lockLen = (9 + s.hw * 1.32) * lk.lenMul * (1 - s.t * 0.1);
-      const lockW = (1.9 + s.hw * 0.24) * lk.widthMul;
-      drawFurLockPolygon(
-        bx,
-        by,
-        s.tx,
-        s.ty,
-        s.nx,
-        s.ny,
-        lockLen,
-        lockW,
-        lk.side,
-        lk.flare * 0.72 + ruffle,
-        lk.curl * 0.75,
-        lockFurColor(lk.t, style, "lit", lk.shade, 0.92)
-      );
-    }
-
-    // Layer 5: Sculpted fluffy snow-white brush tip locks fanning naturally off the end
-    const last = spine[len - 1];
-    const tipFans = [
-      { ang: -0.22, l: 17, w: 3.6, tone: "shadow" },
-      { ang: 0.22, l: 17, w: 3.6, tone: "shadow" },
-      { ang: -0.11, l: 21, w: 4.0, tone: "mid" },
-      { ang: 0.11, l: 21, w: 4.0, tone: "mid" },
-      { ang: 0, l: 25, w: 4.2, tone: "lit" },
-    ];
-    for (const tf of tipFans) {
-      drawFurLockPolygon(
-        last.x - last.tx * 5,
-        last.y - last.ty * 5,
-        last.tx,
-        last.ty,
-        last.nx,
-        last.ny,
-        tf.l,
-        tf.w,
-        1,
-        tf.ang + Math.sin(simTime * 2.8 + tf.ang * 4) * 0.04,
-        0,
-        lockFurColor(0.95, style, tf.tone, 0.5, 0.98)
-      );
-    }
-
-    // Layer 6: Crisp individual silky guard hairs gleaming along the outer fluff (0.8px)
-    ctx.lineCap = "round";
-    for (let i = 0; i < furLocks.length; i += 2) {
-      const lk = furLocks[i];
-      const s = spine[lk.idx];
-      if (!s) continue;
-      const sideDot = (s.nx * lk.side) * lx + (s.ny * lk.side) * ly;
-      const tone = sideDot >= 0 ? "lit" : "shadow";
-      const ruffle = Math.sin(simTime * 3.1 - lk.phase) * 0.055;
-      const ang = lk.side * (lk.flare * 0.92 + ruffle);
-      const dx = s.tx * Math.cos(ang) - s.ty * Math.sin(ang);
-      const dy = s.tx * Math.sin(ang) + s.ty * Math.cos(ang);
-      const bx = s.x + s.nx * lk.band * s.hw * 0.42;
-      const by = s.y + s.ny * lk.band * s.hw * 0.42;
-      const hLen = (13 + s.hw * 1.65) * lk.lenMul;
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.quadraticCurveTo(
-        bx + dx * hLen * 0.5 + s.nx * lk.side * 2.2,
-        by + dy * hLen * 0.5 + s.ny * lk.side * 2.2,
-        bx + dx * hLen,
-        by + dy * hLen
-      );
-      ctx.strokeStyle = lockFurColor(lk.t, style, tone, lk.shade, tone === "lit" ? 0.72 : 0.45);
-      ctx.lineWidth = tone === "lit" ? 0.85 : 0.75;
-      ctx.stroke();
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(ang);
+      ctx.drawImage(sprite, sx, 0, sw, SPR_H, -dstPad, -dstHalfH, segD + dstPad * 2, dstHalfH * 2);
+      ctx.restore();
     }
 
     ctx.restore();
@@ -499,7 +446,7 @@
 
   function spawnParticle(x, y, vx, vy, burst = false) {
     const isRainbow = trailMode === "rainbow";
-    const kind = burst || Math.random() < 0.45 ? "petal" : "spark";
+    const kind = burst || Math.random() < 0.48 ? "petal" : "spark";
     const hue = isRainbow
       ? (hueClock - Math.random() * 110 + 360) % 360
       : 344 + (Math.random() - 0.5) * 24;
@@ -518,7 +465,7 @@
       life: 1,
       decay: burst ? 0.011 + Math.random() * 0.01 : 0.0085 + Math.random() * 0.0085,
       color: isRainbow
-        ? `hsl(${hue.toFixed(0)}, 95%, ${theme === "dark" ? 78 : 58}%)`
+        ? `hsl(${hue.toFixed(0)}, 92%, ${theme === "dark" ? 82 : 64}%)`
         : Math.random() > 0.35
           ? (theme === "dark" ? "#fff0f4" : "#ff6b8b")
           : (theme === "dark" ? "#ffb3c6" : "#e84a5f"),
@@ -541,7 +488,7 @@
     const dist = Math.hypot(dx, dy);
     hueClock = (hueClock + Math.max(1.2, dist * 0.22)) % 360;
 
-    if (dist > 10 && Math.random() < 0.6) {
+    if (dist > 10 && Math.random() < 0.58) {
       const tip = nodes[nodes.length - 1];
       spawnParticle(tip ? tip.x : x, tip ? tip.y : y, dx, dy, false);
     }
@@ -559,7 +506,6 @@
     pointerY = e.clientY;
     lastMoveTime = performance.now();
 
-    // Soft playful flick makes the fluffy fox tail swish gently on click!
     const gustDir = Math.random() > 0.5 ? 1 : -1;
     for (let i = 4; i < nodes.length; i++) {
       const f = i / nodes.length;
@@ -573,7 +519,7 @@
       r: 4,
       life: 1,
       color: trailMode === "rainbow"
-        ? `hsl(${hueClock.toFixed(0)}, 95%, ${theme === "dark" ? 76 : 58}%)`
+        ? `hsl(${hueClock.toFixed(0)}, 92%, ${theme === "dark" ? 80 : 60}%)`
         : theme === "dark" ? "#ffc2d1" : "#e84a5f",
     });
     for (let i = 0; i < 12; i++) {
@@ -621,6 +567,11 @@
     ctx.restore();
   }
 
+  // Pre-warm the active 20,000-hair sprite right after first paint
+  if (!reducedMotion && trailMode !== "off") {
+    requestAnimationFrame(() => bakeFoxTailSprite(trailMode, theme));
+  }
+
   let lastFrame = performance.now();
   function tick(now) {
     const dt = Math.min(2.0, Math.max(0.4, (now - lastFrame) / 16.67));
@@ -656,15 +607,14 @@
       );
     }
 
-    // 2. Fluffy airy fox tail (drapes softly downward on hover & sways lightly)
+    // 2. 20,000-strand silky fox tail deformed smoothly along Verlet physics spine
     if (!reducedMotion && trailMode !== "off" && tailReady) {
       const targetAlpha = tailActive ? 1 : 0;
-      tailAlpha += (targetAlpha - tailAlpha) * (tailActive ? 0.26 : 0.032);
+      tailAlpha += (targetAlpha - tailAlpha) * (tailActive ? 0.24 : 0.032);
 
       if (tailAlpha > 0.01) {
         const idleMs = now - lastMoveTime;
         const hovering = idleMs > 220;
-        // Lighter & floatier than a heavy cape: low gravity while sweeping, soft buoyant drape on hover
         const grav = hovering ? 0.36 : 0.14;
         const drag = hovering ? 0.85 : 0.9;
         const breeze = hovering ? 0.18 : 0.12;
@@ -680,9 +630,7 @@
           hueClock = (hueClock + 0.38 * dt) % 360;
         }
 
-        ctx.save();
-        drawFoxTail(nodes, tailAlpha * (theme === "dark" ? 0.96 : 0.9), trailMode);
-        ctx.restore();
+        drawDeformedFurTail(nodes, tailAlpha, trailMode);
       }
     }
 
@@ -725,18 +673,18 @@
       }
     }
 
-    // Soft glowing pearl dot right where the tail attaches to the cursor
+    // Soft glowing pearl attach glow right at the cursor
     if (pointerX > 0 && tailActive && !reducedMotion && trailMode !== "off") {
-      const g = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, 13);
+      const g = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, 12);
       if (trailMode === "rainbow") {
-        g.addColorStop(0, `hsla(${hueClock.toFixed(0)}, 100%, 88%, 0.58)`);
+        g.addColorStop(0, `hsla(${hueClock.toFixed(0)}, 100%, 88%, 0.54)`);
       } else {
-        g.addColorStop(0, theme === "dark" ? "rgba(255, 224, 234, 0.52)" : "rgba(232, 74, 95, 0.34)");
+        g.addColorStop(0, theme === "dark" ? "rgba(255, 224, 234, 0.48)" : "rgba(232, 74, 95, 0.3)");
       }
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(pointerX, pointerY, 13, 0, Math.PI * 2);
+      ctx.arc(pointerX, pointerY, 12, 0, Math.PI * 2);
       ctx.fill();
     }
 
